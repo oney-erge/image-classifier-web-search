@@ -28,6 +28,54 @@ def test_pipeline_normalises_values():
 
 # ── train + predict (integration) ─────────────────────────────────────────────
 
+def test_training_selects_only_requested_classes(tmp_path):
+    from autovision.config import Blueprint
+    from autovision.trainer import _partition_data
+
+    for name in ("boat", "train", "cat", "dog"):
+        folder = tmp_path / name
+        folder.mkdir()
+        for index in range(3):
+            Image.new("RGB", (32, 32)).save(folder / f"{index}.png")
+
+    for selected in (("cat", "dog"), ("boat", "train")):
+        train_loader, val_loader, labels = _partition_data(
+            Blueprint(images_dir=str(tmp_path), classes=selected)
+        )
+        assert tuple(labels) == selected
+        assert train_loader.dataset.dataset.class_to_idx == dict(zip(selected, range(2)))
+        assert val_loader.dataset.dataset.class_to_idx == train_loader.dataset.dataset.class_to_idx
+
+
+@pytest.mark.parametrize("scores, best_epoch", [([0.9, 0.6], 1), ([0.6, 0.9], 2)])
+def test_train_returns_best_checkpoint(tiny_image_dir, tmp_path, monkeypatch, scores, best_epoch):
+    from autovision.config import Blueprint
+    from autovision import trainer
+
+    monkeypatch.setattr(trainer, "DEVICE", "cpu")
+    monkeypatch.setattr(trainer, "build_model", lambda *args: torch.nn.Linear(1, 1, bias=False))
+    validation = iter(scores)
+    epochs = iter((1, 2))
+
+    def fake_epoch(model, loader, criterion, optimizer=None, **kwargs):
+        if optimizer is None:
+            return 0.0, next(validation)
+        with torch.no_grad():
+            model.weight.fill_(next(epochs))
+        optimizer.step()
+        return 0.0, 1.0
+
+    monkeypatch.setattr(trainer, "_run_epoch", fake_epoch)
+    checkpoint_path = tmp_path / "model.pt"
+    model, _ = trainer.train(
+        Blueprint(images_dir=tiny_image_dir, model_path=str(checkpoint_path), epochs=2)
+    )
+    saved = torch.load(checkpoint_path, weights_only=False)
+    torch.testing.assert_close(model.weight, saved["state_dict"]["weight"])
+    assert model.weight.item() == best_epoch
+    assert not model.training
+
+
 def test_train_returns_model_and_classes(tiny_image_dir, tmp_path):
     from autovision.config import Blueprint
     from autovision.trainer import train

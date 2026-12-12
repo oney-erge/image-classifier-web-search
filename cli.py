@@ -63,13 +63,14 @@ def train(
 ):
     """Scrape images for each QUERY and train a custom image classifier."""
     from autovision.scraper import ImageScraper
-    from autovision.config import Blueprint
+    from autovision.config import Blueprint, class_folder
     from autovision.trainer import train as run_train
 
     console.rule("[bold blue]AutoVision — Train[/bold blue]")
     console.print(f"Categories : {queries}")
     console.print(f"Backbone   : {backbone}  |  Freeze: {freeze}  |  Epochs: {epochs}")
 
+    classes = tuple(class_folder(query) for query in queries)
     if not skip_scrape:
         scraper = ImageScraper(images_dir=images_dir)
         for q in queries:
@@ -77,6 +78,7 @@ def train(
 
     cfg = Blueprint(
         images_dir=images_dir,
+        classes=classes,
         model_path=model_path,
         backbone=backbone,
         freeze_backbone=freeze,

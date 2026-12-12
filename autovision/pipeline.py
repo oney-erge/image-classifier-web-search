@@ -17,7 +17,7 @@ from typing import List, Tuple
 
 import torch.nn as nn
 
-from .config import Blueprint
+from .config import Blueprint, class_folder
 from .scraper import ImageScraper
 from .trainer import train
 
@@ -32,12 +32,14 @@ def run(
     freeze_backbone: bool = True,
 ) -> Tuple[nn.Module, List[str]]:
     """Download images for each query, then train and return the best model."""
+    classes = tuple(class_folder(query) for query in queries)
     scraper = ImageScraper(images_dir=images_dir)
     for query in queries:
         scraper.search_and_download(query, n_images=n_images)
 
     cfg = Blueprint(
         images_dir=images_dir,
+        classes=classes,
         epochs=epochs,
         batch_size=batch_size,
         backbone=backbone,
