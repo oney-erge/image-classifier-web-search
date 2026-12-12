@@ -55,10 +55,29 @@ def image_pipeline(img_size: int, augment: bool) -> transforms.Compose:
     )
 
 
+class _ClassFolder(ImageFolder):
+    def __init__(self, root, *, selected, transform):
+        self.selected = selected
+        super().__init__(root, transform=transform)
+
+    def find_classes(self, directory):
+        classes, _ = super().find_classes(directory)
+        if self.selected is not None:
+            missing = set(self.selected) - set(classes)
+            if missing:
+                raise FileNotFoundError(f"No image directory for: {', '.join(sorted(missing))}")
+            classes = sorted(set(self.selected))
+        return classes, {name: index for index, name in enumerate(classes)}
+
+
 def _partition_data(cfg: Blueprint) -> Tuple[DataLoader, DataLoader, List[str]]:
     # Two ImageFolder instances so train and val get different transforms
-    train_ds = ImageFolder(cfg.images_dir, transform=image_pipeline(cfg.img_size, augment=True))
-    val_ds = ImageFolder(cfg.images_dir, transform=image_pipeline(cfg.img_size, augment=False))
+    train_ds = _ClassFolder(
+        cfg.images_dir, selected=cfg.classes, transform=image_pipeline(cfg.img_size, augment=True)
+    )
+    val_ds = _ClassFolder(
+        cfg.images_dir, selected=cfg.classes, transform=image_pipeline(cfg.img_size, augment=False)
+    )
 
     n_val = max(1, int(len(train_ds) * cfg.val_split))
     indices = torch.randperm(len(train_ds)).tolist()
@@ -115,6 +134,8 @@ def _run_epoch(
 
 def train(cfg: Blueprint) -> Tuple[nn.Module, List[str]]:
     """Train a classifier from images already on disk. Returns (best_model, class_names)."""
+    if cfg.epochs < 1:
+        raise ValueError("Training requires at least one epoch")
     print(f"Device: {DEVICE}")
 
     train_loader, val_loader, class_names = _partition_data(cfg)
@@ -131,6 +152,7 @@ def train(cfg: Blueprint) -> Tuple[nn.Module, List[str]]:
     # Always persist the first completed epoch. A tiny or difficult validation
     # split can score 0.0, which is still a valid trained checkpoint.
     best_val_acc = -1.0
+    best_state = None
 
     for epoch in range(1, cfg.epochs + 1):
         train_loss, train_acc = _run_epoch(
@@ -152,13 +174,21 @@ def train(cfg: Blueprint) -> Tuple[nn.Module, List[str]]:
 
         if val_acc > best_val_acc:
             best_val_acc = val_acc
+            best_state = {
+                name: value.detach().to(device="cpu", copy=True)
+                for name, value in model.state_dict().items()
+            }
             torch.save(
-                {"state_dict": model.state_dict(), "classes": class_names, "config": cfg},
+                {"state_dict": best_state, "classes": class_names, "config": cfg},
                 cfg.model_path,
             )
 
     print(f"\nTraining complete. Best val accuracy: {best_val_acc:.3f}")
     print(f"Model saved to: {cfg.model_path}")
+    if best_state is None:
+        raise RuntimeError("Training did not produce a scored checkpoint")
+    model.load_state_dict(best_state)
+    model.eval()
     return model, class_names
 
 
