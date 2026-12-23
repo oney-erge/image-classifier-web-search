@@ -8,6 +8,8 @@ from PIL import Image
 from duckduckgo_search import DDGS
 from tqdm import tqdm
 
+from .config import class_folder
+
 logger = logging.getLogger(__name__)
 
 
@@ -25,7 +27,7 @@ class ImageScraper:
         self.timeout = timeout
 
     def search_and_download(self, query: str, n_images: int = 100) -> Path:
-        folder = self.images_dir / "_".join(query.lower().split())
+        folder = self.images_dir / class_folder(query)
         folder.mkdir(parents=True, exist_ok=True)
 
         # Fetch extra results to account for download failures

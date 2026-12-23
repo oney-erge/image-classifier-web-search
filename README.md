@@ -12,26 +12,24 @@ You give it a few search terms — `"golden retriever"`, `"siberian husky"`, wha
 
 ## Get started
 
-```bash
-pip install zero-label
-```
-
-Or for local development:
+After installing [uv](https://docs.astral.sh/uv/getting-started/installation/), run these commands to get the source and install the locked dependencies, including the CPU builds of PyTorch and TorchVision.
 
 ```bash
-pip install -e .
+git clone https://github.com/oney-erge/image-classifier-web-search.git
+cd image-classifier-web-search
+uv sync --locked
 ```
 
 ```bash
 # Train a dog-breed classifier
 # Grabs ~100 images per class, should take ~5 min on CPU or ~90 sec on GPU
-python cli.py train "golden retriever" "siberian husky" "german shepherd"
+uv run --locked autovision train "golden retriever" "siberian husky" "german shepherd"
 
 # See what it thinks of a photo
-python cli.py predict photo.jpg
+uv run --locked autovision predict photo.jpg
 
 # Or open the browser UI and drag images in → http://localhost:7860
-python cli.py demo
+uv run --locked autovision demo
 ```
 
 That's genuinely it for the basic case.
@@ -54,27 +52,27 @@ Rather than a table of every flag, here's a tour of what you'll actually use:
 
 ```bash
 # The main workflow
-python cli.py train "cat" "dog"
-python cli.py train "cat" "dog" --n-images 150 --epochs 15
-python cli.py train "cat" "dog" --backbone resnet18
-python cli.py train "cat" "dog" --no-freeze        # fine-tune everything
+uv run --locked autovision train "cat" "dog"
+uv run --locked autovision train "cat" "dog" --n-images 150 --epochs 15
+uv run --locked autovision train "cat" "dog" --backbone resnet18
+uv run --locked autovision train "cat" "dog" --no-freeze        # fine-tune everything
 
 # Already have images? Skip the download step
-python cli.py train "cat" "dog" --skip-scrape
+uv run --locked autovision train "cat" "dog" --skip-scrape
 
 # Classify a single image — shows confidence bars in the terminal
-python cli.py predict photo.jpg
-python cli.py predict photo.jpg --top-k 5
+uv run --locked autovision predict photo.jpg
+uv run --locked autovision predict photo.jpg --top-k 5
 
 # Download images without training (useful for inspecting what you're working with)
-python cli.py scrape "tabby cat" "siamese cat" --n-images 80
+uv run --locked autovision scrape "tabby cat" "siamese cat" --n-images 80
 
 # Open the Gradio demo
-python cli.py demo
-python cli.py demo --share    # generates a public link you can share
+uv run --locked autovision demo
+uv run --locked autovision demo --share    # generates a public link you can share
 
 # Debugging slow or missing downloads
-python cli.py --verbose train "cat" "dog"
+uv run --locked autovision --verbose train "cat" "dog"
 ```
 
 Any command also accepts `--help` for the full options list.
